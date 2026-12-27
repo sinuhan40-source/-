@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>간호사들 단톡방</title>
+  <style>
+    :root {
+      --bg: #fff5f8;
+      --panel: #ffffff;
+      --panel-2: #ffe4ee;
+      --line: #f9c6d8;
+      --text: #3a1f2b;
+      --muted: #8f5f73;
+      --accent: #ec4899;
+      --accent-soft: #fce7f3;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+    }
+    .wrap {
+      max-width: 760px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 6px 20px rgba(236, 72, 153, 0.08);
+    }
+    .hd {
+      padding: 14px 18px;
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      min-height: 50px;
+    }
+    .hd h1, .hd h2 {
+      margin: 0;
+      font-size: 16px;
+      color: #831843;
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 54px 30px 1fr 110px 54px;
+      gap: 10px;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--line);
+      font-size: 14px;
+      align-items: center;
+    }
+    .row:last-child { border-bottom: 0; }
+    .body {
+      padding: 18px;
+      display: grid;
+      gap: 14px;
+    }
+    .content {
+      margin: 0;
+      white-space: pre-wrap;
+      line-height: 1.65;
+      font-size: 14px;
+      min-height: 40px;
+    }
+    .comments {
+      display: grid;
+      gap: 8px;
+    }
+    .cmt {
+      background: var(--accent-soft);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13px;
+    }
+    .cmt.reply {
+      margin-left: 22px;
+      background: #fff0f6;
+      border-left: 3px solid var(--accent);
+    }
+    .cmt-author {
+      font-weight: 700;
+      margin-right: 8px;
+      color: #be185d;
+    }
+    @media (max-width: 600px) {
+      .row { grid-template-columns: 44px 26px 1fr auto; }
+      .row .author { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="card">
+      <div class="hd">
+        <h1 id="roomTitle">간호사들 단톡방</h1>
+        <span class="meta" id="roomBadge"></span>
+      </div>
+      <ul class="list" id="listBox"></ul>
+    </section>
+
+    <section class="card">
+      <div class="hd">
+        <div>
+          <h2 id="postTitle"></h2>
+          <div class="meta" id="postMeta"></div>
+        </div>
+        <span class="meta" id="postStats"></span>
+      </div>
+      <div class="body">
+        <p class="content" id="postContent"></p>
+        <div class="comments" id="commentBox"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const q = new URLSearchParams(location.search);
+    const get = (k) => q.get(k) ?? "";
+
+    if (get("room_title")) {
+      document.getElementById("roomTitle").textContent = get("room_title");
+    }
+    document.getElementById("roomBadge").textContent = get("room_badge");
+    document.getElementById("postTitle").textContent = get("post_title");
+
+    const author = get("post_author");
+    const date = get("post_date");
+    document.getElementById("postMeta").textContent =
+      author && date ? `${author} · ${date}` : author || date;
+
+    document.getElementById("postStats").textContent = get("post_stats").replaceAll("_", " ");
+    document.getElementById("postContent").textContent = get("post_content").replaceAll("\\n", "\n");
+
+    const listBox = document.getElementById("listBox");
+    const rows = get("list_data").split("^^").filter(Boolean);
+    for (const item of rows) {
+      const [id, icon, title, rowAuthor, count] = item.split("|");
+      const li = document.createElement("li");
+      li.className = "row";
+
+      const c1 = document.createElement("span");
+      c1.className = "meta";
+      c1.textContent = id ?? "";
+
+      const c2 = document.createElement("span");
+      c2.textContent = icon ?? "";
+
+      const c3 = document.createElement("span");
+      c3.textContent = title ?? "";
+
+      const c4 = document.createElement("span");
+      c4.className = "meta author";
+      c4.textContent = rowAuthor ?? "";
+
+      const c5 = document.createElement("span");
+      c5.className = "meta";
+      c5.textContent = count ?? "";
+
+      li.append(c1, c2, c3, c4, c5);
+      listBox.appendChild(li);
+    }
+
+    const commentBox = document.getElementById("commentBox");
+    const comments = get("comments").split("|").filter(Boolean);
+    for (const raw of comments) {
+      const idx = raw.indexOf(":");
+      let cAuthor = "";
+      let cText = raw;
+      if (idx !== -1) {
+        cAuthor = raw.slice(0, idx);
+        cText = raw.slice(idx + 1);
+      }
+      const isReply = cAuthor.startsWith("ㄴ_");
+      if (isReply) cAuthor = cAuthor.slice(2);
+
+      const div = document.createElement("div");
+      div.className = isReply ? "cmt reply" : "cmt";
+
+      if (cAuthor) {
+        const span = document.createElement("span");
+        span.className = "cmt-author";
+        span.textContent = cAuthor;
+        div.appendChild(span);
+      }
+
+      const body = document.createElement("span");
+      body.textContent = cText;
+      div.appendChild(body);
+      commentBox.appendChild(div);
+    }
+  </script>
+</body>
+</html>
